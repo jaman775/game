@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="bn">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#171923">
+  <title>Trapbound — 2D Platformer</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="page">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">A tiny rage platformer</p>
+        <h1>TRAP<span>BOUND</span></h1>
+      </div>
+      <div class="top-actions">
+        <button id="soundBtn" class="quiet" type="button" aria-pressed="true">Sound: On</button>
+        <button id="restartBtn" class="quiet" type="button">Restart ↻</button>
+      </div>
+    </header>
+
+    <section class="game-shell" aria-label="Game">
+      <div class="hud">
+        <span id="levelLabel">LEVEL 01</span>
+        <span id="statusLabel">Reach the green door</span>
+        <span id="deathsLabel">Deaths: 0</span>
+      </div>
+      <div class="canvas-wrap">
+        <canvas id="game" width="960" height="540" aria-label="Trapbound game canvas"></canvas>
+        <div id="overlay" class="overlay hidden">
+          <div class="overlay-card">
+            <p class="eyebrow" id="overlayEyebrow">TRY AGAIN</p>
+            <h2 id="overlayTitle">Oops!</h2>
+            <p id="overlayText">A trap got you.</p>
+            <button id="overlayBtn" type="button">Retry level</button>
+          </div>
+        </div>
+      </div>
+      <div class="controls">
+        <p><kbd>A</kbd> <kbd>D</kbd> / <kbd>←</kbd> <kbd>→</kbd> Move <span>·</span> <kbd>Space</kbd> / <kbd>W</kbd> Jump</p>
+        <p class="tip">Hint: not every safe-looking floor is safe.</p>
+      </div>
+    </section>
+
+    <section class="below">
+      <div class="info-card">
+        <span class="info-icon">⌁</span>
+        <div><h3>Watch your step</h3><p>Hidden spikes and surprise platforms make every level a little tricky.</p></div>
+      </div>
+      <div class="info-card">
+        <span class="info-icon">↗</span>
+        <div><h3>Reach the door</h3><p>Get to the green exit to unlock the next stage.</p></div>
+      </div>
+    </section>
+    <footer>Made with HTML, CSS & JavaScript · No external libraries required</footer>
+  </main>
+  <script src="game.js"></script>
+</body>
+</html>
