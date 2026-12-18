@@ -1,60 +1,682 @@
-<!doctype html>
-<html lang="bn">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#171923">
-  <title>Trapbound — 2D Platformer</title>
-  <link rel="stylesheet" href="style.css">
-</head>
-<body>
-  <main class="page">
-    <header class="topbar">
-      <div>
-        <p class="eyebrow">A tiny rage platformer</p>
-        <h1>TRAP<span>BOUND</span></h1>
-      </div>
-      <div class="top-actions">
-        <button id="soundBtn" class="quiet" type="button" aria-pressed="true">Sound: On</button>
-        <button id="restartBtn" class="quiet" type="button">Restart ↻</button>
-      </div>
-    </header>
+<title>Trapdoor trouble</title>
+<meta name="claude:search" content="A browser platformer where every floor, coin and door may be a trap. Run and jump through six short dungeon levels with keyboard or touch buttons, die a lot, and learn each trick. Includes the level format so you can add your own levels. Similar to rage games and troll platformers.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Pixelify+Sans:wght@500;700&display=swap">
+<style>
+  /* Layout: one centered column. Game canvas first, controls under it, level format notes last. */
+  :root {
+    color-scheme: dark;
+    --bg: #0e1020;
+    --panel: #171a30;
+    --line: #2a2f52;
+    --ink: #eceaf7;
+    --muted: #9a9cc0;
+    --accent: #ffb84d;
+    --accent-ink: #1a1204;
+    --danger: #ff5d6c;
+    --good: #5ee0b0;
+    --font-display: 'Pixelify Sans', ui-monospace, Menlo, Consolas, monospace;
+    --font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 16px/1.55 var(--font-body);
+    padding-block: 24px 56px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .wrap { max-width: 760px; margin: 0 auto; display: grid; gap: 20px; }
+  h1, h2 { font-family: var(--font-display); font-weight: 700; margin: 0; text-wrap: balance; }
+  h1 { font-size: clamp(30px, 6vw, 44px); line-height: 1.05; letter-spacing: 0.01em; }
+  h2 { font-size: 22px; }
+  p { margin: 0; }
+  .lead { color: var(--muted); max-width: 60ch; margin-top: 8px; }
+  .hud { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; font-size: 14px; }
+  .hud .lvl { font-family: var(--font-display); font-size: 18px; color: var(--accent); }
+  .hud .deaths { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .hud .deaths b { color: var(--ink); }
+  .spacer { flex: 1; }
+  button { font: inherit; cursor: pointer; }
+  .btn {
+    background: var(--panel); color: var(--ink); border: 1px solid var(--line);
+    border-radius: 6px; padding: 6px 14px; font-size: 14px;
+  }
+  .btn:hover { border-color: var(--accent); }
+  .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; padding: 10px 22px; font-size: 16px; }
+  .btn:focus-visible, .pad:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .stage { position: relative; border: 2px solid var(--line); border-radius: 8px; overflow: hidden; background: #0b0d18; }
+  canvas { display: block; width: 100%; height: auto; aspect-ratio: 640 / 384; image-rendering: pixelated; }
+  .overlay {
+    position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 14px; text-align: center; padding: 20px; background: rgba(11, 13, 24, 0.88);
+  }
+  .overlay[hidden] { display: none; }
+  .overlay p { color: var(--muted); max-width: 40ch; }
+  .taunt { min-height: 1.6em; color: var(--muted); font-style: italic; }
+  .pads { display: none; gap: 10px; justify-content: space-between; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .pads .group { display: flex; gap: 10px; }
+  .pad {
+    width: 76px; height: 64px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel);
+    color: var(--ink); font-family: var(--font-display); font-size: 24px; touch-action: none;
+  }
+  .pad.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .pad.jump { width: 120px; }
+  @media (pointer: coarse) { .pads { display: flex; } .keys-note { display: none; } }
+  .keys-note { color: var(--muted); font-size: 14px; }
+  kbd { font-family: var(--font-display); background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; font-size: 13px; }
+  section.notes { display: grid; gap: 14px; border-top: 1px solid var(--line); padding-top: 24px; }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; min-width: 520px; font-size: 14px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  td:first-child { font-family: var(--font-display); font-size: 18px; color: var(--accent); width: 48px; }
+  pre {
+    margin: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+    padding: 14px; overflow-x: auto; font: 13px/1.5 ui-monospace, Menlo, Consolas, monospace; color: var(--ink);
+  }
+  @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+</style>
 
-    <section class="game-shell" aria-label="Game">
-      <div class="hud">
-        <span id="levelLabel">LEVEL 01</span>
-        <span id="statusLabel">Reach the green door</span>
-        <span id="deathsLabel">Deaths: 0</span>
-      </div>
-      <div class="canvas-wrap">
-        <canvas id="game" width="960" height="540" aria-label="Trapbound game canvas"></canvas>
-        <div id="overlay" class="overlay hidden">
-          <div class="overlay-card">
-            <p class="eyebrow" id="overlayEyebrow">TRY AGAIN</p>
-            <h2 id="overlayTitle">Oops!</h2>
-            <p id="overlayText">A trap got you.</p>
-            <button id="overlayBtn" type="button">Retry level</button>
-          </div>
-        </div>
-      </div>
-      <div class="controls">
-        <p><kbd>A</kbd> <kbd>D</kbd> / <kbd>←</kbd> <kbd>→</kbd> Move <span>·</span> <kbd>Space</kbd> / <kbd>W</kbd> Jump</p>
-        <p class="tip">Hint: not every safe-looking floor is safe.</p>
-      </div>
-    </section>
+<div class="wrap">
+  <header>
+    <h1>Trapdoor trouble</h1>
+    <p class="lead">Six short dungeon levels. Reach the door. Every floor, coin and exit may be lying to you, and each death teaches one trick.</p>
+  </header>
 
-    <section class="below">
-      <div class="info-card">
-        <span class="info-icon">⌁</span>
-        <div><h3>Watch your step</h3><p>Hidden spikes and surprise platforms make every level a little tricky.</p></div>
-      </div>
-      <div class="info-card">
-        <span class="info-icon">↗</span>
-        <div><h3>Reach the door</h3><p>Get to the green exit to unlock the next stage.</p></div>
-      </div>
-    </section>
-    <footer>Made with HTML, CSS & JavaScript · No external libraries required</footer>
-  </main>
-  <script src="game.js"></script>
-</body>
-</html>
+  <div class="hud" aria-live="off">
+    <span class="lvl" id="lvl">Level 1 of 6</span>
+    <span class="deaths">Deaths <b id="deaths">0</b></span>
+    <span class="spacer"></span>
+    <button class="btn" id="restart" type="button">Restart level</button>
+  </div>
+
+  <div class="stage">
+    <canvas id="game" width="640" height="384" role="img" aria-label="Platformer game board"></canvas>
+    <div class="overlay" id="overlay">
+      <h2 id="ovTitle">Trapdoor trouble</h2>
+      <p id="ovText">Get to the door on every level. Nothing is as safe as it looks.</p>
+      <button class="btn primary" id="ovBtn" type="button">Start</button>
+    </div>
+  </div>
+
+  <p class="taunt" id="taunt" aria-live="polite">&nbsp;</p>
+
+  <div class="pads" id="pads">
+    <div class="group">
+      <button class="pad" data-k="left" type="button" aria-label="Move left">&lt;</button>
+      <button class="pad" data-k="right" type="button" aria-label="Move right">&gt;</button>
+    </div>
+    <button class="pad jump" data-k="jump" type="button" aria-label="Jump">JUMP</button>
+  </div>
+  <p class="keys-note">Move with <kbd>A</kbd> <kbd>D</kbd> or the arrow keys. Jump with <kbd>W</kbd>, <kbd>Up</kbd> or <kbd>Space</kbd>. Restart a level with <kbd>R</kbd>. Hold jump for a full jump, tap it for a short hop.</p>
+
+  <section class="notes">
+    <h2>How the levels are built</h2>
+    <p>Each level is a grid of 20 by 12 tiles, 32 pixels each, written as 12 strings. One letter is one tile. The game reads the letters, finds the traps, and runs a plain physics loop at 60 steps per second. Every trap is a small rule tied to where the player stands.</p>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Tile</th><th>Name</th><th>What it does</th></tr></thead>
+        <tbody>
+          <tr><td>#</td><td>Stone</td><td>Solid wall or floor.</td></tr>
+          <tr><td>^</td><td>Spike</td><td>Kills on touch. Always visible.</td></tr>
+          <tr><td>f</td><td>Fake floor</td><td>Looks like stone. Disappears a moment after you land on it.</td></tr>
+          <tr><td>h</td><td>Hidden spike</td><td>Invisible until you come close, then it pops up. Placed where jumps tend to land.</td></tr>
+          <tr><td>F</td><td>Falling block</td><td>Looks like part of the ceiling. Drops when you walk underneath.</td></tr>
+          <tr><td>i</td><td>Invisible block</td><td>Solid, but you only see it after you bump into it. Used as a helpful trap.</td></tr>
+          <tr><td>c</td><td>Booby-trapped coin</td><td>Kills on touch.</td></tr>
+          <tr><td>P</td><td>Start</td><td>Where the player spawns.</td></tr>
+          <tr><td>E</td><td>Exit door</td><td>Reach it to clear the level. A level can add a <code>dodge</code> position so the door jumps there when you get close.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>To add a level, copy an entry in the <code>LEVELS</code> list and change the map. This is the first one:</p>
+    <pre id="sample"></pre>
+    <p>Two habits make a level fair. Show the trick once in a place where dying is cheap, then use it again in a harder spot. And keep respawns instant, so a death costs seconds, not minutes.</p>
+  </section>
+</div>
+
+<script id="core">
+(function (root) {
+  'use strict';
+  var TS = 32, COLS = 20, ROWS = 12, W = TS * COLS, H = TS * ROWS;
+  var PW = 20, PH = 26, GRAV = 0.5, MAXFALL = 10, SPEED = 3, JUMPV = 9.6;
+
+  var LEVELS = [
+    {
+      name: 'Warm-up',
+      taunt: 'Nothing can go wrong here.',
+      map: [
+        '####################',
+        '#..................#',
+        '#..................#',
+        '#..................#',
+        '#..................#',
+        '#..................#',
+        '#..................#',
+        '#..................#',
+        '#..................#',
+        '#.P.......^.....E..#',
+        '####fff#############',
+        '####...#############'
+      ]
+    },
+    {
+      name: 'Bait and switch',
+      taunt: 'Spikes are for looking at, mostly.',
+      map: [
+        '####################',
+        '#..................#',
+        '#..................#',
+        '#..................#',
+        '#..................#',
+        '#..................#',
+        '#..................#',
+        '#..................#',
+        '#..........c.......#',
+        '#.P....^..h..^.h.E.#',
+        '####################',
+        '####################'
+      ]
+    },
+    {
+      name: 'Heavy weather',
+      taunt: 'Look up. Actually, do not.',
+      map: [
+        '####################',
+        '#.....F....F....F..#',
+        '#..................#',
+        '#..................#',
+        '#..................#',
+        '#..................#',
+        '#..................#',
+        '#..................#',
+        '#..................#',
+        '#.P....^....^......E',
+        '####################',
+        '####################'
+      ]
+    },
+    {
+      name: 'Trust issues',
+      taunt: 'The floor is gone. Probably not all of it.',
+      map: [
+        '####################',
+        '#..................#',
+        '#..................#',
+        '#..................#',
+        '#..................#',
+        '#..................#',
+        '#..................#',
+        '#..................#',
+        '#..................#',
+        '#.P.........h..^.E.#',
+        '#####..i..i..#######',
+        '#####...............'
+      ]
+    },
+    {
+      name: 'The shy door',
+      taunt: 'It is not you. It is the door.',
+      dodge: { c: 17, r: 5 },
+      map: [
+        '####################',
+        '#..................#',
+        '#..................#',
+        '#..................#',
+        '#..................#',
+        '#..................#',
+        '#...............####',
+        '#..................#',
+        '#............##....#',
+        '#.P......E..^^.....#',
+        '####################',
+        '####################'
+      ]
+    },
+    {
+      name: 'No more rules',
+      taunt: 'Everything you learned still applies. Mostly.',
+      dodge: { c: 18, r: 3 },
+      map: [
+        '####################',
+        '#......F...........#',
+        '#..................#',
+        '#..................#',
+        '#................###',
+        '#..................#',
+        '#.............###..#',
+        '#...........c......#',
+        '#........####......#',
+        '#.P..^..h........E.#',
+        '####ff##############',
+        '####..##############'
+      ]
+    }
+  ];
+
+  function key(c, r) { return r * COLS + c; }
+  function ov(ax, ay, aw, ah, bx, by, bw, bh) {
+    return ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by;
+  }
+
+  function createState(li) {
+    var L = LEVELS[li];
+    var grid = L.map.map(function (row) { return row.split(''); });
+    var start = { c: 1, r: 9 }, exit = { c: 17, r: 9 };
+    var spikes = [], hid = [], coins = [], idle = [];
+    for (var r = 0; r < ROWS; r++) {
+      for (var c = 0; c < COLS; c++) {
+        var ch = grid[r][c];
+        if (ch === 'P') { start = { c: c, r: r }; grid[r][c] = '.'; }
+        else if (ch === 'E') { exit = { c: c, r: r }; grid[r][c] = '.'; }
+        else if (ch === '^') { spikes.push({ c: c, r: r }); grid[r][c] = '.'; }
+        else if (ch === 'h') { hid.push({ c: c, r: r, up: false }); grid[r][c] = '.'; }
+        else if (ch === 'c') { coins.push({ c: c, r: r }); grid[r][c] = '.'; }
+        else if (ch === 'F') { idle.push({ c: c, r: r }); }
+      }
+    }
+    return {
+      li: li, grid: grid, frame: 0,
+      p: { x: start.c * TS + 6, y: (start.r + 1) * TS - PH, vx: 0, vy: 0, grounded: false, coyote: 0, face: 1 },
+      dead: false, deadFrames: 0, won: false, counted: false, cause: null,
+      jumpWas: false, exit: exit, dodged: false,
+      spikes: spikes, hid: hid, coins: coins, idle: idle, falls: [],
+      fakes: {}, revealed: {}, particles: []
+    };
+  }
+
+  function isSolid(s, c, r) {
+    if (c < 0 || c >= COLS || r < 0) return true;
+    if (r >= ROWS) return false;
+    var ch = s.grid[r][c];
+    return ch === '#' || ch === 'F' || ch === 'f' || ch === 'i';
+  }
+
+  function hitsSolid(s, x, y, reveal) {
+    var c0 = Math.floor(x / TS), c1 = Math.floor((x + PW - 0.001) / TS);
+    var r0 = Math.floor(y / TS), r1 = Math.floor((y + PH - 0.001) / TS);
+    var hit = false;
+    for (var r = r0; r <= r1; r++) {
+      for (var c = c0; c <= c1; c++) {
+        if (isSolid(s, c, r)) {
+          hit = true;
+          if (reveal && r >= 0 && r < ROWS && c >= 0 && c < COLS && s.grid[r][c] === 'i') s.revealed[key(c, r)] = 1;
+        }
+      }
+    }
+    return hit;
+  }
+
+  function moveX(s, dx) {
+    var p = s.p;
+    if (!dx) return;
+    p.x += dx;
+    if (hitsSolid(s, p.x, p.y, true)) {
+      if (dx > 0) p.x = Math.floor((p.x + PW - 0.001) / TS) * TS - PW;
+      else p.x = (Math.floor(p.x / TS) + 1) * TS;
+      p.vx = 0;
+    }
+  }
+
+  function moveY(s, dy) {
+    var p = s.p;
+    p.y += dy;
+    if (hitsSolid(s, p.x, p.y, true)) {
+      if (dy > 0) {
+        p.y = Math.floor((p.y + PH - 0.001) / TS) * TS - PH;
+        p.grounded = true;
+      } else {
+        p.y = (Math.floor(p.y / TS) + 1) * TS;
+      }
+      p.vy = 0;
+    }
+  }
+
+  function puff(s, x, y, n, kind) {
+    for (var i = 0; i < n; i++) {
+      var a = (i / n) * Math.PI * 2 + s.frame * 0.37;
+      var sp = 1 + (i % 4) * 0.8;
+      s.particles.push({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 1.5, life: 26 + (i % 5) * 4, kind: kind });
+    }
+  }
+
+  function die(s, cause) {
+    if (s.dead) return;
+    s.dead = true; s.cause = cause; s.deadFrames = 0;
+    puff(s, s.p.x + PW / 2, s.p.y + PH / 2, 20, 'blood');
+  }
+
+  function updateParticles(s) {
+    var out = [];
+    for (var i = 0; i < s.particles.length; i++) {
+      var q = s.particles[i];
+      q.x += q.vx; q.y += q.vy; q.vy += 0.25; q.life--;
+      if (q.life > 0) out.push(q);
+    }
+    s.particles = out;
+  }
+
+  function step(s, inp) {
+    s.frame++;
+    updateParticles(s);
+    if (s.dead) { s.deadFrames++; return; }
+    if (s.won) return;
+    var p = s.p;
+    var dir = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
+    if (dir) p.face = dir;
+    p.vx += (dir * SPEED - p.vx) * (p.grounded ? 0.5 : 0.3);
+    if (Math.abs(p.vx) < 0.05) p.vx = 0;
+
+    if (p.grounded) p.coyote = 5; else if (p.coyote > 0) p.coyote--;
+    if (inp.jump && !s.jumpWas && p.coyote > 0) { p.vy = -JUMPV; p.coyote = 0; p.grounded = false; }
+    s.jumpWas = !!inp.jump;
+    if (!inp.jump && p.vy < -3.5) p.vy = -3.5;
+    p.vy = Math.min(p.vy + GRAV, MAXFALL);
+
+    moveX(s, p.vx);
+    p.grounded = false;
+    moveY(s, p.vy);
+
+    if (p.grounded) touchFloor(s);
+    updateFakes(s);
+    triggerHidden(s);
+    triggerBlocks(s);
+    updateFalls(s);
+    updateDodge(s);
+    checkHazards(s);
+    s.falls = s.falls.filter(function (b) { return !b.done; });
+    if (!s.dead) checkExit(s);
+    if (!s.dead && p.y > H + 40) die(s, 'fall');
+  }
+
+  function touchFloor(s) {
+    var p = s.p, r = Math.floor((p.y + PH + 0.5) / TS);
+    if (r >= ROWS) return;
+    var c0 = Math.floor(p.x / TS), c1 = Math.floor((p.x + PW - 0.01) / TS);
+    for (var c = c0; c <= c1; c++) {
+      if (c >= 0 && c < COLS && s.grid[r][c] === 'f' && s.fakes[key(c, r)] === undefined) s.fakes[key(c, r)] = 8;
+    }
+  }
+
+  function updateFakes(s) {
+    var ks = Object.keys(s.fakes);
+    for (var i = 0; i < ks.length; i++) {
+      var k = ks[i];
+      s.fakes[k]--;
+      if (s.fakes[k] <= 0) {
+        var r = Math.floor(k / COLS), c = k % COLS;
+        s.grid[r][c] = '.';
+        delete s.fakes[k];
+        puff(s, c * TS + TS / 2, r * TS + TS / 2, 8, 'dust');
+      }
+    }
+  }
+
+  function triggerHidden(s) {
+    var p = s.p;
+    for (var i = 0; i < s.hid.length; i++) {
+      var h = s.hid[i];
+      if (h.up) continue;
+      if (p.x + PW > h.c * TS - 8 && p.x < h.c * TS + TS + 8 && p.y + PH > (h.r - 1) * TS) h.up = true;
+    }
+  }
+
+  function triggerBlocks(s) {
+    var p = s.p, cx = p.x + PW / 2, keep = [];
+    for (var i = 0; i < s.idle.length; i++) {
+      var b = s.idle[i];
+      if (cx > b.c * TS - 10 && cx < b.c * TS + TS + 10 && p.y > (b.r + 1) * TS) {
+        s.grid[b.r][b.c] = '.';
+        s.falls.push({ c: b.c, r: b.r, x: b.c * TS, y: b.r * TS, vy: 0, done: false });
+      } else keep.push(b);
+    }
+    s.idle = keep;
+  }
+
+  function updateFalls(s) {
+    for (var i = 0; i < s.falls.length; i++) {
+      var b = s.falls[i];
+      b.vy = Math.min(b.vy + 0.9, 14);
+      b.y += b.vy;
+      var rb = Math.floor((b.y + TS) / TS);
+      if (rb < ROWS && isSolid(s, b.c, rb)) {
+        b.y = (rb - 1) * TS; b.landed = true; b.done = true;
+        s.grid[rb - 1][b.c] = '#';
+        puff(s, b.x + TS / 2, b.y + TS, 6, 'dust');
+      } else if (b.y > H + 40) b.done = true;
+    }
+  }
+
+  function updateDodge(s) {
+    var L = LEVELS[s.li];
+    if (!L.dodge || s.dodged) return;
+    var cx = s.p.x + PW / 2;
+    if (Math.abs(cx - (s.exit.c * TS + TS / 2)) < 2.4 * TS) {
+      puff(s, s.exit.c * TS + TS / 2, s.exit.r * TS + TS / 2, 10, 'dust');
+      s.exit = { c: L.dodge.c, r: L.dodge.r };
+      s.dodged = true;
+      puff(s, s.exit.c * TS + TS / 2, s.exit.r * TS + TS / 2, 10, 'dust');
+    }
+  }
+
+  function checkHazards(s) {
+    var p = s.p, px = p.x + 3, py = p.y + 3, pw = PW - 6, ph = PH - 5, i;
+    for (i = 0; i < s.spikes.length; i++) {
+      var sp = s.spikes[i];
+      if (ov(px, py, pw, ph, sp.c * TS + 6, sp.r * TS + 14, 20, 18)) return die(s, 'spike');
+    }
+    for (i = 0; i < s.hid.length; i++) {
+      var h = s.hid[i];
+      if (h.up && ov(px, py, pw, ph, h.c * TS + 6, h.r * TS + 14, 20, 18)) return die(s, 'spike');
+    }
+    for (i = 0; i < s.coins.length; i++) {
+      var co = s.coins[i];
+      if (ov(px, py, pw, ph, co.c * TS + 8, co.r * TS + 8, 16, 16)) return die(s, 'coin');
+    }
+    for (i = 0; i < s.falls.length; i++) {
+      var b = s.falls[i];
+      if (ov(px, py, pw, ph, b.x + 2, b.y + 2, TS - 4, TS - 4)) return die(s, 'block');
+    }
+  }
+
+  function checkExit(s) {
+    var p = s.p, e = s.exit;
+    if (ov(p.x, p.y, PW, PH, e.c * TS + 6, e.r * TS + 4, 20, 28)) s.won = true;
+  }
+
+  root.TT = { TS: TS, COLS: COLS, ROWS: ROWS, W: W, H: H, PW: PW, PH: PH, LEVELS: LEVELS, createState: createState, step: step, key: key };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+
+<script>
+(function () {
+  var T = window.TT, TS = T.TS, COLS = T.COLS, ROWS = T.ROWS, W = T.W, H = T.H, PW = T.PW, PH = T.PH, LEVELS = T.LEVELS;
+  var cv = document.getElementById('game'), ctx = cv.getContext('2d');
+  var elLvl = document.getElementById('lvl'), elDeaths = document.getElementById('deaths'), elTaunt = document.getElementById('taunt');
+  var ov = document.getElementById('overlay'), ovTitle = document.getElementById('ovTitle'), ovText = document.getElementById('ovText'), ovBtn = document.getElementById('ovBtn');
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  document.getElementById('sample').textContent =
+    "{\n  name: 'Warm-up',\n  taunt: 'Nothing can go wrong here.',\n  map: [\n" +
+    LEVELS[0].map.map(function (r) { return "    '" + r + "'"; }).join(',\n') + "\n  ]\n}";
+
+  var C = {
+    top: '#14173a', bottom: '#0a0c18', stone: '#2f3350', stoneFake: '#2d3150', stoneHi: '#4a5180', mortar: '#1d2033',
+    spike: '#ff5d6c', spikeHi: '#ffd3d8', door: '#ffb84d', doorIn: '#2a1a06', coin: '#ffd54a', coinHi: '#fff1b0',
+    hero: '#5ee0b0', heroDark: '#2c9c78', blood: '#ff5d6c', dust: '#9a9cc0', text: '#eceaf7', ghost: '#7f86c4'
+  };
+
+  var li = 0, state, mode = 'title', deaths = 0, clearTimer = 0;
+  var keys = { left: false, right: false, jump: false }, touch = { left: false, right: false, jump: false };
+
+  function load(i) {
+    li = i;
+    state = T.createState(li);
+    elLvl.textContent = 'Level ' + (li + 1) + ' of ' + LEVELS.length + ' \u00b7 ' + LEVELS[li].name;
+    elTaunt.textContent = LEVELS[li].taunt;
+  }
+  function setDeaths() { elDeaths.textContent = deaths; }
+
+  function showOverlay(title, text, btn) {
+    ovTitle.textContent = title; ovText.textContent = text; ovBtn.textContent = btn;
+    ov.hidden = false;
+    try { ovBtn.focus({ preventScroll: true }); } catch (e) { ovBtn.focus(); }
+  }
+  function startGame() { deaths = 0; setDeaths(); load(0); mode = 'play'; ov.hidden = true; }
+  ovBtn.addEventListener('click', startGame);
+  document.getElementById('restart').addEventListener('click', function () { if (mode === 'play') load(li); });
+
+  window.addEventListener('keydown', function (e) {
+    var k = e.key, used = true;
+    if (k === 'ArrowLeft' || k === 'a' || k === 'A') keys.left = true;
+    else if (k === 'ArrowRight' || k === 'd' || k === 'D') keys.right = true;
+    else if (k === 'ArrowUp' || k === 'w' || k === 'W' || k === ' ') {
+      if ((mode === 'title' || mode === 'end') && k === ' ' && document.activeElement !== ovBtn) startGame();
+      else keys.jump = true;
+    }
+    else if ((k === 'r' || k === 'R') && mode === 'play') load(li);
+    else used = false;
+    if (used && mode === 'play') e.preventDefault();
+  });
+  window.addEventListener('keyup', function (e) {
+    var k = e.key;
+    if (k === 'ArrowLeft' || k === 'a' || k === 'A') keys.left = false;
+    else if (k === 'ArrowRight' || k === 'd' || k === 'D') keys.right = false;
+    else if (k === 'ArrowUp' || k === 'w' || k === 'W' || k === ' ') keys.jump = false;
+  });
+  window.addEventListener('blur', function () { keys.left = keys.right = keys.jump = false; touch.left = touch.right = touch.jump = false; });
+
+  Array.prototype.forEach.call(document.querySelectorAll('.pad'), function (b) {
+    var k = b.getAttribute('data-k');
+    function on(e) { e.preventDefault(); touch[k] = true; b.classList.add('on'); try { b.setPointerCapture(e.pointerId); } catch (x) {} }
+    function off(e) { e.preventDefault(); touch[k] = false; b.classList.remove('on'); }
+    b.addEventListener('pointerdown', on);
+    b.addEventListener('pointerup', off);
+    b.addEventListener('pointercancel', off);
+    b.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  });
+
+  function readInput() {
+    return { left: keys.left || touch.left, right: keys.right || touch.right, jump: keys.jump || touch.jump };
+  }
+
+  function tick() {
+    if (mode === 'clear') {
+      clearTimer--;
+      if (clearTimer <= 0) {
+        if (li + 1 < LEVELS.length) { load(li + 1); mode = 'play'; }
+        else { mode = 'end'; showOverlay('You escaped', 'Total deaths: ' + deaths + '. Try again and aim for fewer.', 'Play again'); }
+      }
+      return;
+    }
+    if (mode !== 'play') return;
+    T.step(state, readInput());
+    if (state.dead && !state.counted) { state.counted = true; deaths++; setDeaths(); }
+    if (state.won) { mode = 'clear'; clearTimer = 45; }
+    else if (state.dead && state.deadFrames >= 34) load(li);
+  }
+
+  /* ---------- drawing ---------- */
+  function stone(x, y, r, tint) {
+    ctx.fillStyle = tint; ctx.fillRect(x, y, TS, TS);
+    ctx.fillStyle = C.stoneHi; ctx.fillRect(x, y, TS, 2);
+    ctx.fillStyle = C.mortar; ctx.fillRect(x, y + 15, TS, 2);
+    var off = (r % 2) ? 8 : 20;
+    ctx.fillRect(x + off, y, 2, 15);
+    ctx.fillRect(x + ((off + 16) % 32), y + 17, 2, 15);
+  }
+  function spike(x, y, col) {
+    ctx.fillStyle = col;
+    for (var i = 0; i < 3; i++) {
+      var bx = x + 5 + i * 7;
+      ctx.beginPath(); ctx.moveTo(bx, y + 32); ctx.lineTo(bx + 3.5, y + 14); ctx.lineTo(bx + 7, y + 32); ctx.closePath(); ctx.fill();
+    }
+    ctx.fillStyle = C.spikeHi;
+    for (var j = 0; j < 3; j++) ctx.fillRect(x + 8 + j * 7, y + 18, 1, 6);
+  }
+  function door(c, r) {
+    var x = c * TS + 6, y = r * TS + 4;
+    ctx.fillStyle = C.door;
+    ctx.fillRect(x, y + 8, 20, 20);
+    ctx.beginPath(); ctx.arc(x + 10, y + 9, 10, Math.PI, 0); ctx.fill();
+    ctx.fillStyle = C.doorIn;
+    ctx.fillRect(x + 3, y + 10, 14, 18);
+    ctx.beginPath(); ctx.arc(x + 10, y + 10, 7, Math.PI, 0); ctx.fill();
+    ctx.fillStyle = C.door; ctx.fillRect(x + 13, y + 19, 2, 2);
+  }
+  function coin(c, r, t) {
+    var x = c * TS + 16, y = r * TS + 16 + Math.sin(t / 14 + c) * 1.5;
+    ctx.fillStyle = C.coin; ctx.beginPath(); ctx.arc(x, y, 8, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = C.coinHi; ctx.fillRect(x - 4, y - 5, 3, 6);
+  }
+  function hero(s) {
+    var p = s.p, x = Math.round(p.x), y = Math.round(p.y);
+    ctx.fillStyle = C.heroDark; ctx.fillRect(x + 1, y + 2, PW - 2, PH - 2);
+    ctx.fillStyle = C.hero; ctx.fillRect(x, y, PW, PH - 2);
+    ctx.fillRect(x + 2, y + PH - 2, 6, 2); ctx.fillRect(x + PW - 8, y + PH - 2, 6, 2);
+    var ex = p.face > 0 ? 9 : 3;
+    ctx.fillStyle = '#fff'; ctx.fillRect(x + ex, y + 6, 4, 6); ctx.fillRect(x + ex + 6, y + 6, 4, 6);
+    ctx.fillStyle = '#10142a';
+    var pp = p.face > 0 ? 2 : 0;
+    ctx.fillRect(x + ex + pp, y + 8, 2, 3); ctx.fillRect(x + ex + 6 + pp, y + 8, 2, 3);
+  }
+
+  function render() {
+    var s = state, i, r, c;
+    var g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, C.top); g.addColorStop(1, C.bottom);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    if (s.dead && s.deadFrames < 8 && !reduce) ctx.setTransform(1, 0, 0, 1, (s.deadFrames % 2 ? 3 : -3), 0);
+
+    for (r = 0; r < ROWS; r++) {
+      for (c = 0; c < COLS; c++) {
+        var ch = s.grid[r][c], x = c * TS, y = r * TS;
+        if (ch === '#' || ch === 'F') stone(x, y, r, C.stone);
+        else if (ch === 'f') {
+          var t = s.fakes[T.key(c, r)];
+          var jx = t !== undefined ? (s.frame % 2 ? 1 : -1) : 0;
+          stone(x + jx, y, r, C.stoneFake);
+        } else if (ch === 'i' && s.revealed[T.key(c, r)]) {
+          ctx.globalAlpha = 0.55; stone(x, y, r, C.ghost); ctx.globalAlpha = 1;
+        }
+      }
+    }
+    for (i = 0; i < s.spikes.length; i++) spike(s.spikes[i].c * TS, s.spikes[i].r * TS, C.spike);
+    for (i = 0; i < s.hid.length; i++) if (s.hid[i].up) spike(s.hid[i].c * TS, s.hid[i].r * TS, C.spike);
+    for (i = 0; i < s.coins.length; i++) coin(s.coins[i].c, s.coins[i].r, s.frame);
+    door(s.exit.c, s.exit.r);
+    for (i = 0; i < s.falls.length; i++) stone(s.falls[i].x, Math.round(s.falls[i].y), 1, C.stone);
+    if (!s.dead) hero(s);
+    for (i = 0; i < s.particles.length; i++) {
+      var q = s.particles[i];
+      ctx.globalAlpha = Math.min(1, q.life / 14);
+      ctx.fillStyle = q.kind === 'blood' ? C.blood : C.dust;
+      ctx.fillRect(Math.round(q.x), Math.round(q.y), 4, 4);
+    }
+    ctx.globalAlpha = 1;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (mode === 'clear') {
+      ctx.fillStyle = 'rgba(11,13,24,0.6)'; ctx.fillRect(0, H / 2 - 30, W, 60);
+      ctx.fillStyle = C.door; ctx.font = "700 28px 'Pixelify Sans', monospace"; ctx.textAlign = 'center';
+      ctx.fillText('Cleared!', W / 2, H / 2 + 10); ctx.textAlign = 'left';
+    }
+  }
+
+  var last = 0, acc = 0, STEP = 1000 / 60;
+  function loop(ts) {
+    if (!last) last = ts;
+    acc += Math.min(100, ts - last); last = ts;
+    while (acc >= STEP) { tick(); acc -= STEP; }
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  load(0);
+  showOverlay('Trapdoor trouble', 'Get to the door on every level. Nothing is as safe as it looks.', 'Start');
+  requestAnimationFrame(loop);
+})();
+</script>
