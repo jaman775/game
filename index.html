@@ -1,141 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Trapdoor trouble</title>
-<meta name="claude:search" content="A browser platformer where every floor, coin and door may be a trap. Run and jump through six short dungeon levels with keyboard or touch buttons, die a lot, and learn each trick. Includes the level format so you can add your own levels. Similar to rage games and troll platformers.">
-<meta name="claude:viewport-fit-sides" content="cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Pixelify+Sans:wght@500;700&display=swap">
+<meta name="claude:search" content="A fullscreen browser platformer where every floor, coin and door may be a trap. Run and jump through six short dungeon levels with keyboard or touch buttons, die a lot, and learn each trick. Similar to rage games and troll platformers.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&display=swap">
 <style>
-  /* Layout: one centered column. Game canvas first, controls under it, level format notes last. */
   :root {
     color-scheme: dark;
-    --bg: #0e1020;
-    --panel: #171a30;
-    --line: #2a2f52;
-    --ink: #eceaf7;
-    --muted: #9a9cc0;
-    --accent: #ffb84d;
-    --accent-ink: #1a1204;
-    --danger: #ff5d6c;
-    --good: #5ee0b0;
+    --bg: #0e1020; --panel: #171a30; --line: #2a2f52; --ink: #eceaf7; --accent: #ffb84d; --accent-ink: #1a1204;
     --font-display: 'Pixelify Sans', ui-monospace, Menlo, Consolas, monospace;
-    --font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
   }
-  * { box-sizing: border-box; }
-  body {
-    margin: 0;
-    background: var(--bg);
-    color: var(--ink);
-    font: 16px/1.55 var(--font-body);
-    padding-block: 24px 56px;
-    padding-left: max(16px, env(safe-area-inset-left, 0px));
-    padding-right: max(16px, env(safe-area-inset-right, 0px));
-  }
-  .wrap { max-width: 760px; margin: 0 auto; display: grid; gap: 20px; }
-  h1, h2 { font-family: var(--font-display); font-weight: 700; margin: 0; text-wrap: balance; }
-  h1 { font-size: clamp(30px, 6vw, 44px); line-height: 1.05; letter-spacing: 0.01em; }
-  h2 { font-size: 22px; }
-  p { margin: 0; }
-  .lead { color: var(--muted); max-width: 60ch; margin-top: 8px; }
-  .hud { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; font-size: 14px; }
-  .hud .lvl { font-family: var(--font-display); font-size: 18px; color: var(--accent); }
-  .hud .deaths { color: var(--muted); font-variant-numeric: tabular-nums; }
-  .hud .deaths b { color: var(--ink); }
-  .spacer { flex: 1; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; margin: 0; background: var(--bg); color: var(--ink); overflow: hidden; overscroll-behavior: none; }
+  body { display: flex; align-items: center; justify-content: center; font-family: var(--font-display); touch-action: none; }
+  :root { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+  canvas { display: block; width: min(100vw, calc(100dvh * 5 / 3)); height: auto; aspect-ratio: 640 / 384; image-rendering: pixelated; background: #0b0d18; }
   button { font: inherit; cursor: pointer; }
-  .btn {
-    background: var(--panel); color: var(--ink); border: 1px solid var(--line);
-    border-radius: 6px; padding: 6px 14px; font-size: 14px;
-  }
+  .top { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 8px); right: 8px; display: flex; gap: 8px; z-index: 5; }
+  .btn { background: rgba(23,26,48,.85); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; font-size: 15px; }
   .btn:hover { border-color: var(--accent); }
-  .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; padding: 10px 22px; font-size: 16px; }
+  .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; padding: 12px 30px; font-size: 20px; }
   .btn:focus-visible, .pad:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .stage { position: relative; border: 2px solid var(--line); border-radius: 8px; overflow: hidden; background: #0b0d18; }
-  canvas { display: block; width: 100%; height: auto; aspect-ratio: 640 / 384; image-rendering: pixelated; }
-  .overlay {
-    position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
-    gap: 14px; text-align: center; padding: 20px; background: rgba(11, 13, 24, 0.88);
-  }
+  .overlay { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; text-align: center; padding: 20px; background: rgba(11,13,24,.9); z-index: 10; }
   .overlay[hidden] { display: none; }
-  .overlay p { color: var(--muted); max-width: 40ch; }
-  .taunt { min-height: 1.6em; color: var(--muted); font-style: italic; }
-  .pads { display: none; gap: 10px; justify-content: space-between; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .overlay h2 { margin: 0; font-size: clamp(30px, 7vw, 52px); }
+  .overlay p { margin: 0; color: #9a9cc0; max-width: 40ch; font-family: system-ui, sans-serif; }
+  .pads { display: none; position: fixed; left: 0; right: 0; bottom: 0; justify-content: space-between; padding: 12px max(14px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 14px) max(14px, env(safe-area-inset-left, 0px)); z-index: 4; user-select: none; -webkit-user-select: none; touch-action: none; pointer-events: none; }
   .pads .group { display: flex; gap: 10px; }
-  .pad {
-    width: 76px; height: 64px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel);
-    color: var(--ink); font-family: var(--font-display); font-size: 24px; touch-action: none;
-  }
+  .pad { pointer-events: auto; width: 76px; height: 68px; border-radius: 12px; border: 1px solid var(--line); background: rgba(23,26,48,.6); color: var(--ink); font-family: var(--font-display); font-size: 26px; touch-action: none; }
   .pad.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
-  .pad.jump { width: 120px; }
-  @media (pointer: coarse) { .pads { display: flex; } .keys-note { display: none; } }
-  .keys-note { color: var(--muted); font-size: 14px; }
-  kbd { font-family: var(--font-display); background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; font-size: 13px; }
-  section.notes { display: grid; gap: 14px; border-top: 1px solid var(--line); padding-top: 24px; }
-  .scroll { overflow-x: auto; }
-  table { border-collapse: collapse; width: 100%; min-width: 520px; font-size: 14px; }
-  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
-  th { color: var(--muted); font-weight: 600; }
-  td:first-child { font-family: var(--font-display); font-size: 18px; color: var(--accent); width: 48px; }
-  pre {
-    margin: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
-    padding: 14px; overflow-x: auto; font: 13px/1.5 ui-monospace, Menlo, Consolas, monospace; color: var(--ink);
-  }
-  @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+  .pad.jump { width: 130px; }
+  @media (pointer: coarse) { .pads { display: flex; } }
 </style>
+</head>
+<body>
+<canvas id="game" width="640" height="384" role="img" aria-label="Platformer game board"></canvas>
 
-<div class="wrap">
-  <header>
-    <h1>Trapdoor trouble</h1>
-    <p class="lead">Six short dungeon levels. Reach the door. Every floor, coin and exit may be lying to you, and each death teaches one trick.</p>
-  </header>
+<div class="top">
+  <button class="btn" id="restart" type="button">Restart</button>
+  <button class="btn" id="fs" type="button" aria-label="Toggle fullscreen">Fullscreen</button>
+</div>
 
-  <div class="hud" aria-live="off">
-    <span class="lvl" id="lvl">Level 1 of 6</span>
-    <span class="deaths">Deaths <b id="deaths">0</b></span>
-    <span class="spacer"></span>
-    <button class="btn" id="restart" type="button">Restart level</button>
+<div class="pads" id="pads">
+  <div class="group">
+    <button class="pad" data-k="left" type="button" aria-label="Move left">&lt;</button>
+    <button class="pad" data-k="right" type="button" aria-label="Move right">&gt;</button>
   </div>
+  <button class="pad jump" data-k="jump" type="button" aria-label="Jump">JUMP</button>
+</div>
 
-  <div class="stage">
-    <canvas id="game" width="640" height="384" role="img" aria-label="Platformer game board"></canvas>
-    <div class="overlay" id="overlay">
-      <h2 id="ovTitle">Trapdoor trouble</h2>
-      <p id="ovText">Get to the door on every level. Nothing is as safe as it looks.</p>
-      <button class="btn primary" id="ovBtn" type="button">Start</button>
-    </div>
-  </div>
-
-  <p class="taunt" id="taunt" aria-live="polite">&nbsp;</p>
-
-  <div class="pads" id="pads">
-    <div class="group">
-      <button class="pad" data-k="left" type="button" aria-label="Move left">&lt;</button>
-      <button class="pad" data-k="right" type="button" aria-label="Move right">&gt;</button>
-    </div>
-    <button class="pad jump" data-k="jump" type="button" aria-label="Jump">JUMP</button>
-  </div>
-  <p class="keys-note">Move with <kbd>A</kbd> <kbd>D</kbd> or the arrow keys. Jump with <kbd>W</kbd>, <kbd>Up</kbd> or <kbd>Space</kbd>. Restart a level with <kbd>R</kbd>. Hold jump for a full jump, tap it for a short hop.</p>
-
-  <section class="notes">
-    <h2>How the levels are built</h2>
-    <p>Each level is a grid of 20 by 12 tiles, 32 pixels each, written as 12 strings. One letter is one tile. The game reads the letters, finds the traps, and runs a plain physics loop at 60 steps per second. Every trap is a small rule tied to where the player stands.</p>
-    <div class="scroll">
-      <table>
-        <thead><tr><th>Tile</th><th>Name</th><th>What it does</th></tr></thead>
-        <tbody>
-          <tr><td>#</td><td>Stone</td><td>Solid wall or floor.</td></tr>
-          <tr><td>^</td><td>Spike</td><td>Kills on touch. Always visible.</td></tr>
-          <tr><td>f</td><td>Fake floor</td><td>Looks like stone. Disappears a moment after you land on it.</td></tr>
-          <tr><td>h</td><td>Hidden spike</td><td>Invisible until you come close, then it pops up. Placed where jumps tend to land.</td></tr>
-          <tr><td>F</td><td>Falling block</td><td>Looks like part of the ceiling. Drops when you walk underneath.</td></tr>
-          <tr><td>i</td><td>Invisible block</td><td>Solid, but you only see it after you bump into it. Used as a helpful trap.</td></tr>
-          <tr><td>c</td><td>Booby-trapped coin</td><td>Kills on touch.</td></tr>
-          <tr><td>P</td><td>Start</td><td>Where the player spawns.</td></tr>
-          <tr><td>E</td><td>Exit door</td><td>Reach it to clear the level. A level can add a <code>dodge</code> position so the door jumps there when you get close.</td></tr>
-        </tbody>
-      </table>
-    </div>
-    <p>To add a level, copy an entry in the <code>LEVELS</code> list and change the map. This is the first one:</p>
-    <pre id="sample"></pre>
-    <p>Two habits make a level fair. Show the trick once in a place where dying is cheap, then use it again in a harder spot. And keep respawns instant, so a death costs seconds, not minutes.</p>
-  </section>
+<div class="overlay" id="overlay">
+  <h2 id="ovTitle">Trapdoor trouble</h2>
+  <p id="ovText">Get to the door on every level. Nothing is as safe as it looks.</p>
+  <button class="btn primary" id="ovBtn" type="button">Start</button>
 </div>
 
 <script id="core">
@@ -495,37 +414,44 @@
 (function () {
   var T = window.TT, TS = T.TS, COLS = T.COLS, ROWS = T.ROWS, W = T.W, H = T.H, PW = T.PW, PH = T.PH, LEVELS = T.LEVELS;
   var cv = document.getElementById('game'), ctx = cv.getContext('2d');
-  var elLvl = document.getElementById('lvl'), elDeaths = document.getElementById('deaths'), elTaunt = document.getElementById('taunt');
   var ov = document.getElementById('overlay'), ovTitle = document.getElementById('ovTitle'), ovText = document.getElementById('ovText'), ovBtn = document.getElementById('ovBtn');
   var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-  document.getElementById('sample').textContent =
-    "{\n  name: 'Warm-up',\n  taunt: 'Nothing can go wrong here.',\n  map: [\n" +
-    LEVELS[0].map.map(function (r) { return "    '" + r + "'"; }).join(',\n') + "\n  ]\n}";
 
   var C = {
     top: '#14173a', bottom: '#0a0c18', stone: '#2f3350', stoneFake: '#2d3150', stoneHi: '#4a5180', mortar: '#1d2033',
     spike: '#ff5d6c', spikeHi: '#ffd3d8', door: '#ffb84d', doorIn: '#2a1a06', coin: '#ffd54a', coinHi: '#fff1b0',
-    hero: '#5ee0b0', heroDark: '#2c9c78', blood: '#ff5d6c', dust: '#9a9cc0', text: '#eceaf7', ghost: '#7f86c4'
+    hero: '#5ee0b0', heroDark: '#2c9c78', blood: '#ff5d6c', dust: '#9a9cc0', ghost: '#7f86c4'
   };
 
   var li = 0, state, mode = 'title', deaths = 0, clearTimer = 0;
   var keys = { left: false, right: false, jump: false }, touch = { left: false, right: false, jump: false };
 
-  function load(i) {
-    li = i;
-    state = T.createState(li);
-    elLvl.textContent = 'Level ' + (li + 1) + ' of ' + LEVELS.length + ' \u00b7 ' + LEVELS[li].name;
-    elTaunt.textContent = LEVELS[li].taunt;
-  }
-  function setDeaths() { elDeaths.textContent = deaths; }
+  function load(i) { li = i; state = T.createState(li); }
 
   function showOverlay(title, text, btn) {
     ovTitle.textContent = title; ovText.textContent = text; ovBtn.textContent = btn;
     ov.hidden = false;
     try { ovBtn.focus({ preventScroll: true }); } catch (e) { ovBtn.focus(); }
   }
-  function startGame() { deaths = 0; setDeaths(); load(0); mode = 'play'; ov.hidden = true; }
+
+  /* ---------- fullscreen ---------- */
+  function inFS() { return document.fullscreenElement || document.webkitFullscreenElement; }
+  function enterFS() {
+    var el = document.documentElement, f = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (!f || inFS()) return;
+    try {
+      var p = f.call(el);
+      var lock = function () { try { screen.orientation.lock('landscape').catch(function () {}); } catch (e) {} };
+      if (p && p.then) p.then(lock).catch(function () {}); else lock();
+    } catch (e) {}
+  }
+  function toggleFS() {
+    if (inFS()) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); }
+    else enterFS();
+  }
+  document.getElementById('fs').addEventListener('click', toggleFS);
+
+  function startGame() { deaths = 0; load(0); mode = 'play'; ov.hidden = true; enterFS(); }
   ovBtn.addEventListener('click', startGame);
   document.getElementById('restart').addEventListener('click', function () { if (mode === 'play') load(li); });
 
@@ -538,6 +464,7 @@
       else keys.jump = true;
     }
     else if ((k === 'r' || k === 'R') && mode === 'play') load(li);
+    else if (k === 'f' || k === 'F') toggleFS();
     else used = false;
     if (used && mode === 'play') e.preventDefault();
   });
@@ -574,7 +501,7 @@
     }
     if (mode !== 'play') return;
     T.step(state, readInput());
-    if (state.dead && !state.counted) { state.counted = true; deaths++; setDeaths(); }
+    if (state.dead && !state.counted) { state.counted = true; deaths++; }
     if (state.won) { mode = 'clear'; clearTimer = 45; }
     else if (state.dead && state.deadFrames >= 34) load(li);
   }
@@ -659,6 +586,16 @@
     }
     ctx.globalAlpha = 1;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
+
+    /* small HUD drawn on the canvas, inside the cave ceiling */
+    ctx.font = "500 13px 'Pixelify Sans', monospace"; ctx.textAlign = 'left';
+    ctx.fillStyle = C.door;
+    ctx.fillText('Level ' + (li + 1) + '/' + LEVELS.length + ' \u00b7 ' + LEVELS[li].name, 40, 20);
+    ctx.fillStyle = '#9a9cc0';
+    ctx.fillText('Deaths ' + deaths, 40, 38);
+    ctx.textAlign = 'right'; ctx.font = "italic 12px system-ui, sans-serif";
+    ctx.fillText(LEVELS[li].taunt, W - 40, 20); ctx.textAlign = 'left';
+
     if (mode === 'clear') {
       ctx.fillStyle = 'rgba(11,13,24,0.6)'; ctx.fillRect(0, H / 2 - 30, W, 60);
       ctx.fillStyle = C.door; ctx.font = "700 28px 'Pixelify Sans', monospace"; ctx.textAlign = 'center';
@@ -680,3 +617,5 @@
   requestAnimationFrame(loop);
 })();
 </script>
+</body>
+</html>
