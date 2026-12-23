@@ -65,8 +65,8 @@
 
   var LEVELS = [
     {
-      name: 'Warm-up',
-      taunt: 'Nothing can go wrong here.',
+      name: 'Trust nothing',
+      taunt: 'The floor is a suggestion.',
       map: [
         '####################',
         '#..................#',
@@ -77,14 +77,14 @@
         '#..................#',
         '#..................#',
         '#..................#',
-        '#.P.......^.....E..#',
-        '####fff#############',
-        '####...#############'
+        '#.P..f..f..f..f..E.#',
+        '####fff####fff######',
+        '####...####...######'
       ]
     },
     {
-      name: 'Bait and switch',
-      taunt: 'Spikes are for looking at, mostly.',
+      name: 'Coin lie',
+      taunt: 'One of these is real. Good luck.',
       map: [
         '####################',
         '#..................#',
@@ -93,19 +93,19 @@
         '#..................#',
         '#..................#',
         '#..................#',
+        '#....c....c........#',
         '#..................#',
-        '#..........c.......#',
-        '#.P....^..h..^.h.E.#',
+        '#.P..^..h..^.h..^.E#',
         '####################',
         '####################'
       ]
     },
     {
-      name: 'Heavy weather',
-      taunt: 'Look up. Actually, do not.',
+      name: 'Sky fall',
+      taunt: 'Look up. Then look up again.',
       map: [
         '####################',
-        '#.....F....F....F..#',
+        '#..F...F...F...F...#',
         '#..................#',
         '#..................#',
         '#..................#',
@@ -113,14 +113,14 @@
         '#..................#',
         '#..................#',
         '#..................#',
-        '#.P....^....^......E',
+        '#.P.^..^..^..^..^..E',
         '####################',
         '####################'
       ]
     },
     {
-      name: 'Trust issues',
-      taunt: 'The floor is gone. Probably not all of it.',
+      name: 'Crumbling path',
+      taunt: 'Every step is a gamble.',
       map: [
         '####################',
         '#..................#',
@@ -131,47 +131,47 @@
         '#..................#',
         '#..................#',
         '#..................#',
-        '#.P.........h..^.E.#',
-        '#####..i..i..#######',
-        '#####...............'
+        '#.P.f.f.h.f.f.^.f.E#',
+        '####f.f####f.f######',
+        '####...####...######'
       ]
     },
     {
-      name: 'The shy door',
-      taunt: 'It is not you. It is the door.',
-      dodge: { c: 17, r: 5 },
+      name: 'The liar door',
+      taunt: 'It was never there.',
+      dodge: { c: 17, r: 4 },
       map: [
         '####################',
         '#..................#',
         '#..................#',
         '#..................#',
+        '#..................#',
+        '#..................#',
+        '#..............#####',
+        '#..................#',
+        '#...........##.....#',
+        '#.P.....E..^^^.....#',
+        '####################',
+        '####################'
+      ]
+    },
+    {
+      name: 'No mercy',
+      taunt: 'Everything you learned. All at once.',
+      dodge: { c: 18, r: 2 },
+      map: [
+        '####################',
+        '#..F....F....F.....#',
         '#..................#',
         '#..................#',
         '#...............####',
         '#..................#',
-        '#............##....#',
-        '#.P......E..^^.....#',
-        '####################',
-        '####################'
-      ]
-    },
-    {
-      name: 'No more rules',
-      taunt: 'Everything you learned still applies. Mostly.',
-      dodge: { c: 18, r: 3 },
-      map: [
-        '####################',
-        '#......F...........#',
-        '#..................#',
-        '#..................#',
-        '#................###',
-        '#..................#',
         '#.............###..#',
-        '#...........c......#',
+        '#..........c.......#',
         '#........####......#',
-        '#.P..^..h........E.#',
-        '####ff##############',
-        '####..##############'
+        '#.P.^.h.f..^..h...E#',
+        '####ff####ff########',
+        '####..####..########'
       ]
     }
   ];
@@ -203,7 +203,8 @@
       dead: false, deadFrames: 0, won: false, counted: false, cause: null,
       jumpWas: false, exit: exit, dodged: false,
       spikes: spikes, hid: hid, coins: coins, idle: idle, falls: [],
-      fakes: {}, revealed: {}, particles: []
+      fakes: {}, revealed: {}, particles: [], taunt: '',
+      shake: 0
     };
   }
 
@@ -262,9 +263,12 @@
     }
   }
 
+  var TAUNTS = ['Ouch.', 'Predictable.', 'Try again.', 'So close!', 'Skill issue.', 'That was obvious.', 'Look before you leap.', 'The floor lied.'];
   function die(s, cause) {
     if (s.dead) return;
     s.dead = true; s.cause = cause; s.deadFrames = 0;
+    s.taunt = TAUNTS[Math.floor(Math.random() * TAUNTS.length)];
+    s.shake = 10;
     puff(s, s.p.x + PW / 2, s.p.y + PH / 2, 20, 'blood');
   }
 
@@ -280,6 +284,7 @@
 
   function step(s, inp) {
     s.frame++;
+    if (s.shake > 0) s.shake--;
     updateParticles(s);
     if (s.dead) { s.deadFrames++; return; }
     if (s.won) return;
@@ -316,7 +321,7 @@
     if (r >= ROWS) return;
     var c0 = Math.floor(p.x / TS), c1 = Math.floor((p.x + PW - 0.01) / TS);
     for (var c = c0; c <= c1; c++) {
-      if (c >= 0 && c < COLS && s.grid[r][c] === 'f' && s.fakes[key(c, r)] === undefined) s.fakes[key(c, r)] = 8;
+      if (c >= 0 && c < COLS && s.grid[r][c] === 'f' && s.fakes[key(c, r)] === undefined) s.fakes[key(c, r)] = 4;
     }
   }
 
@@ -339,7 +344,7 @@
     for (var i = 0; i < s.hid.length; i++) {
       var h = s.hid[i];
       if (h.up) continue;
-      if (p.x + PW > h.c * TS - 8 && p.x < h.c * TS + TS + 8 && p.y + PH > (h.r - 1) * TS) h.up = true;
+      if (p.x + PW > h.c * TS - 2 && p.x < h.c * TS + TS + 2 && p.y + PH > (h.r - 1) * TS) h.up = true;
     }
   }
 
@@ -358,7 +363,7 @@
   function updateFalls(s) {
     for (var i = 0; i < s.falls.length; i++) {
       var b = s.falls[i];
-      b.vy = Math.min(b.vy + 0.9, 14);
+      b.vy = Math.min(b.vy + 1.4, 18);
       b.y += b.vy;
       var rb = Math.floor((b.y + TS) / TS);
       if (rb < ROWS && isSolid(s, b.c, rb)) {
@@ -434,7 +439,6 @@
     try { ovBtn.focus({ preventScroll: true }); } catch (e) { ovBtn.focus(); }
   }
 
-  /* ---------- fullscreen ---------- */
   function inFS() { return document.fullscreenElement || document.webkitFullscreenElement; }
   function enterFS() {
     var el = document.documentElement, f = el.requestFullscreen || el.webkitRequestFullscreen;
@@ -506,7 +510,6 @@
     else if (state.dead && state.deadFrames >= 34) load(li);
   }
 
-  /* ---------- drawing ---------- */
   function stone(x, y, r, tint) {
     ctx.fillStyle = tint; ctx.fillRect(x, y, TS, TS);
     ctx.fillStyle = C.stoneHi; ctx.fillRect(x, y, TS, 2);
@@ -558,6 +561,10 @@
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
     if (s.dead && s.deadFrames < 8 && !reduce) ctx.setTransform(1, 0, 0, 1, (s.deadFrames % 2 ? 3 : -3), 0);
+    if (s.shake > 0 && !reduce) {
+      var sx = (Math.random() - 0.5) * s.shake, sy = (Math.random() - 0.5) * s.shake;
+      ctx.setTransform(1, 0, 0, 1, sx, sy);
+    }
 
     for (r = 0; r < ROWS; r++) {
       for (c = 0; c < COLS; c++) {
@@ -587,7 +594,6 @@
     ctx.globalAlpha = 1;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
 
-    /* small HUD drawn on the canvas, inside the cave ceiling */
     ctx.font = "500 13px 'Pixelify Sans', monospace"; ctx.textAlign = 'left';
     ctx.fillStyle = C.door;
     ctx.fillText('Level ' + (li + 1) + '/' + LEVELS.length + ' \u00b7 ' + LEVELS[li].name, 40, 20);
@@ -595,6 +601,12 @@
     ctx.fillText('Deaths ' + deaths, 40, 38);
     ctx.textAlign = 'right'; ctx.font = "italic 12px system-ui, sans-serif";
     ctx.fillText(LEVELS[li].taunt, W - 40, 20); ctx.textAlign = 'left';
+
+    if (s.dead && s.taunt) {
+      ctx.fillStyle = 'rgba(11,13,24,0.7)'; ctx.fillRect(0, H / 2 - 26, W, 52);
+      ctx.fillStyle = C.blood; ctx.font = "700 26px 'Pixelify Sans', monospace"; ctx.textAlign = 'center';
+      ctx.fillText(s.taunt, W / 2, H / 2 + 8); ctx.textAlign = 'left';
+    }
 
     if (mode === 'clear') {
       ctx.fillStyle = 'rgba(11,13,24,0.6)'; ctx.fillRect(0, H / 2 - 30, W, 60);
